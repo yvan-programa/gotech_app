@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GOTECH SOLUTION</title>
+    <meta name="theme-color" content="#000B1D">
+    
+    <!-- Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        tech: {
+                            base: '#020617',
+                            surface: '#0B1121',
+                            cyan: '#00E5FF',
+                            green: '#76FF03',
+                            border: '#1E293B',
+                        }
+                    },
+                    fontFamily: {
+                        display: ['Orbitron', 'sans-serif'],
+                        body: ['Rajdhani', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #020617; color: #e2e8f0; font-family: 'Rajdhani', sans-serif; overflow: hidden; }
+
+        /* Glass Panel */
+        .glass-panel {
+            background: rgba(11, 17, 33, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+        
+        .glass-input {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+        .glass-input:focus {
+            border-color: #00E5FF;
+            box-shadow: 0 0 15px rgba(0, 229, 255, 0.2);
+            background: rgba(0, 0, 0, 0.6);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #020617; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+
+        /* Transitions */
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+    </style>
+</head>
+<body>
+
+<div id="app" class="h-screen w-screen flex flex-col overflow-hidden bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-[#0f172a] via-[#020617] to-[#000000]">
+
+    <!-- NOTIFICATIONS -->
+    <div class="fixed top-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none">
+        <transition-group name="fade">
+            <div v-for="notif in notifications" :key="notif.id" 
+                 :class="['pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg border-l-4 shadow-2xl backdrop-blur-md font-bold tracking-wide min-w-[300px]', 
+                 notif.type === 'error' ? 'bg-red-900/80 border-red-500 text-white' : 'bg-tech-surface/90 border-tech-green text-white']">
+                <i :class="notif.type === 'error' ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-check-circle'"></i>
+                {{ notif.message }}
+            </div>
+        </transition-group>
+    </div>
+
+    <!-- ================== SVG LOGO COMPONENT ================== -->
+    <!-- This replaces the image file so it works instantly -->
+    <template id="logo-icon">
+        <svg viewBox="0 0 300 150" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-[0_0_10px_rgba(0,229,255,0.5)]">
+            <!-- Curved Text Path -->
+            <path id="curve" d="M 40,80 Q 150,20 260,80" fill="transparent"/>
+            <text width="300">
+                <textPath href="#curve" startOffset="50%" text-anchor="middle" class="font-display font-bold fill-tech-cyan" style="font-size: 32px; letter-spacing: 2px;">
+                    GOTECH
+                </textPath>
+            </text>
+            <text x="150" y="110" text-anchor="middle" class="font-display font-bold fill-white" style="font-size: 24px; letter-spacing: 4px;">SOLUTION</text>
+            
+            <!-- Monitor Icon -->
+            <g transform="translate(110, 50) scale(0.8)">
+                <rect x="10" y="10" width="80" height="50" rx="4" stroke="#3B82F6" stroke-width="3" fill="rgba(59, 130, 246, 0.1)"/>
+                <path d="M50 60 L50 70 M30 70 L70 70" stroke="#3B82F6" stroke-width="3" stroke-linecap="round"/>
+                <!-- Green Arrow -->
+                <path d="M25 45 L45 45 L45 25 L65 25 L65 5 L85 5" stroke="none" fill="none"/> <!-- spacer -->
+                <path d="M25 45 L40 45 L50 35 L60 35 L75 15" stroke="#76FF03" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M75 15 L65 15 M75 15 L75 25" stroke="#76FF03" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+        </svg>
+    </template>
+
+    <!-- ================== LOGIN SCREEN ================== -->
+    <div v-if="!currentUser" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-[url('https://assets.codepen.io/1462889/pat.svg')] opacity-5 animate-pulse-slow"></div>
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm z-0"></div>
+        
+        <div class="relative z-10 w-full max-w-sm glass-panel rounded-2xl p-8 border-t border-tech-cyan/30 shadow-[0_0_50px_rgba(0,229,255,0.1)]">
+            
+            <!-- LOGO DISPLAY -->
+            <div class="flex justify-center mb-6">
+                <div class="w-64 h-32 relative">
+                    <!-- Using the SVG Component defined above -->
+                    <svg viewBox="0 0 300 150" class="w-full h-full drop-shadow-[0_0_8px_rgba(0,229,255,0.4)]">
+                        <path id="curve-login" d="M 30,90 Q 150,10 270,90" fill="transparent"/>
+                        <text width="300">
+                            <textPath href="#curve-login" startOffset="50%" text-anchor="middle" class="font-display font-black fill-tech-cyan" style="font-size: 38px; letter-spacing: 3px;">GOTECH</textPath>
+                        </text>
+                        <text x="150" y="115" text-anchor="middle" class="font-display font-bold fill-white" style="font-size: 22px; letter-spacing: 6px;">SOLUTION</text>
+                        <rect x="110" y="55" width="80" height="50" rx="4" stroke="#2563EB" stroke-width="3" fill="rgba(0,0,0,0.5)"/>
+                        <path d="M150 105 L150 115 M130 115 L170 115" stroke="#2563EB" stroke-width="3"/>
+                        <path d="M125 90 L145 90 L155 80 L165 80 L180 60" stroke="#76FF03" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M180 60 L170 60 M180 60 L180 70" stroke="#76FF03" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </div>
+
+            <div v-if="authMode === 'login'">
+                <form @submit.prevent="handleLogin" class="space-y-5">
+                    <div class="group">
+                        <label class="text-[10px] text-tech-cyan uppercase font-bold tracking-widest ml-1 mb-1 block">Email</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-user absolute left-3 top-3.5 text-gray-500 text-xs"></i>
+                            <input type="email" v-model="loginForm.email" class="w-full glass-input rounded-xl py-3 pl-10 pr-3 text-white text-sm outline-none" placeholder="Enter email">
+                        </div>
+                    </div>
+                    <div class="group">
+                        <label class="text-[10px] text-tech-green uppercase font-bold tracking-widest ml-1 mb-1 block">Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-3 top-3.5 text-gray-500 text-xs"></i>
+                            <input type="password" v-model="loginForm.password" class="w-full glass-input rounded-xl py-3 pl-10 pr-3 text-white text-sm outline-none" placeholder="Enter password">
+                        </div>
+                    </div>
+                    <button class="w-full bg-gradient-to-r from-blue-700 to-tech-cyan text-white font-display font-bold py-3 rounded-xl shadow-[0_0_20px_rgba(0,229,255,0.2)] hover:shadow-cyan-500/40 transition uppercase tracking-widest text-sm transform hover:-translate-y-1">
+                        Access System
+                    </button>
+                </form>
+                <div class="mt-6 text-center">
+                    <button @click="authMode = 'register'" class="text-gray-400 hover:text-white text-xs font-bold uppercase tracking-wider transition">Create Account</button>
+                </div>
+            </div>
+
+            <div v-else>
+                <form @submit.prevent="handleRegister" class="space-y-3">
+                    <input v-model="regForm.name" class="w-full glass-input rounded-lg p-3 text-sm text-white" placeholder="Full Name">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input v-model="regForm.phone" class="glass-input rounded-lg p-3 text-sm text-white" placeholder="Phone">
+                        <select v-model="regForm.role" class="glass-input rounded-lg p-3 text-sm text-gray-300 bg-black">
+                            <option>Staff</option><option>Printing</option><option>Technical</option><option>Director</option>
+                        </select>
+                    </div>
+                    <input v-model="regForm.email" type="email" class="w-full glass-input rounded-lg p-3 text-sm text-white" placeholder="Email">
+                    <input v-model="regForm.password" type="password" class="w-full glass-input rounded-lg p-3 text-sm text-white" placeholder="Password">
+                    <button class="w-full bg-tech-green text-black font-bold py-3 rounded-lg uppercase tracking-wider hover:bg-[#8aff33] shadow-[0_0_15px_rgba(118,255,3,0.3)]">Register</button>
+                </form>
+                <div class="mt-4 text-center"><button @click="authMode = 'login'" class="text-tech-cyan text-xs font-bold">CANCEL</button></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================== MAIN APP ================== -->
+    <div v-else class="flex-1 flex flex-col md:flex-row overflow-hidden bg-tech-base relative z-10">
+        
+        <!-- SIDEBAR -->
+        <aside class="hidden md:flex w-72 glass-panel flex-col border-r border-tech-border z-20">
+            <div class="h-32 flex items-center justify-center border-b border-tech-border bg-black/20 p-2 relative overflow-hidden">
+                <div class="absolute top-0 w-full h-1 bg-gradient-to-r from-tech-cyan via-tech-green to-tech-cyan opacity-50"></div>
+                <!-- SIDEBAR LOGO (SVG) -->
+                <svg viewBox="0 0 300 150" class="w-48 h-24">
+                    <path id="curve-side" d="M 30,90 Q 150,10 270,90" fill="transparent"/>
+                    <text width="300"><textPath href="#curve-side" startOffset="50%" text-anchor="middle" class="font-display font-black fill-tech-cyan" style="font-size: 38px; letter-spacing: 2px;">GOTECH</textPath></text>
+                    <text x="150" y="115" text-anchor="middle" class="font-display font-bold fill-white" style="font-size: 20px; letter-spacing: 5px;">SOLUTION</text>
+                    <rect x="110" y="55" width="80" height="50" rx="4" stroke="#2563EB" stroke-width="3" fill="none"/>
+                    <path d="M125 90 L145 90 L155 80 L165 80 L180 60" stroke="#76FF03" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M180 60 L170 60 M180 60 L180 70" stroke="#76FF03" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            
+            <nav class="flex-1 p-6 space-y-3">
+                <button @click="currentView = 'dashboard'" :class="navClass('dashboard')"><i class="fa-solid fa-chart-line w-5 text-center"></i> Dashboard</button>
+                <button @click="currentView = 'directory'" :class="navClass('directory')"><i class="fa-solid fa-users w-5 text-center"></i> Directory</button>
+                <button @click="currentView = 'profile'" :class="navClass('profile')"><i class="fa-solid fa-user-gear w-5 text-center"></i> Settings</button>
+            </nav>
+            
+            <div class="p-6 border-t border-tech-border bg-black/20">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-8 h-8 rounded bg-tech-cyan flex items-center justify-center text-black font-bold text-xs">{{ currentUser.name.charAt(0) }}</div>
+                    <div>
+                        <div class="text-sm font-bold text-white">{{ currentUser.name }}</div>
+                        <div class="text-[10px] text-tech-green uppercase">{{ currentUser.role }}</div>
+                    </div>
+                </div>
+                <button @click="logout" class="w-full py-2 flex items-center justify-center gap-2 border border-red-500/30 text-red-400 hover:bg-red-500/10 rounded transition text-xs font-bold uppercase tracking-widest">
+                    Logout
+                </button>
+            </div>
+        </aside>
+
+        <!-- CONTENT -->
+        <main class="flex-1 flex flex-col relative overflow-hidden">
+            
+            <!-- HEADER -->
+            <header class="h-16 md:h-20 glass-panel border-b border-tech-border flex items-center justify-between px-4 md:px-8 z-30">
+                <div class="flex items-center gap-4">
+                    <!-- MOBILE LOGO -->
+                    <div class="md:hidden w-10 h-10 bg-black/50 rounded-lg flex items-center justify-center border border-tech-cyan/30">
+                        <i class="fa-solid fa-chart-line text-tech-green"></i>
+                    </div>
+                    <h2 class="text-xl text-white font-bold font-display tracking-wider uppercase"><span class="text-tech-cyan">System</span> // {{ currentView }}</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span class="hidden md:inline text-[10px] text-gray-400 font-mono">{{ new Date().toLocaleDateString() }}</span>
+                    <button class="w-9 h-9 rounded-full bg-tech-surface border border-tech-border flex items-center justify-center text-tech-cyan hover:bg-tech-cyan hover:text-black transition">
+                        <i class="fa-regular fa-bell"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- SCROLLABLE AREA -->
+            <div class="flex-1 overflow-y-auto p-4 md:p-8 pb-24 md:pb-8">
+                
+                <!-- DASHBOARD -->
+                <div v-if="currentView === 'dashboard'" class="max-w-7xl mx-auto space-y-6">
+                    <!-- Stats -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="glass-panel p-5 rounded-xl border-t border-tech-cyan relative overflow-hidden group">
+                            <div class="absolute -right-5 -top-5 w-20 h-20 bg-tech-cyan/10 rounded-full group-hover:scale-150 transition duration-500"></div>
+                            <div class="text-[10px] text-gray-400 uppercase font-bold tracking-widest">Total Jobs</div>
+                            <div class="text-3xl font-display font-bold text-white mt-1">{{ reports.length }}</div>
+                        </div>
+                        <div class="glass-panel p-5 rounded-xl border-t border-tech-green relative overflow-hidden group">
+                            <div class="absolute -right-5 -top-5 w-20 h-20 bg-tech-green/10 rounded-full group-hover:scale-150 transition duration-500"></div>
+                            <div class="text-[10px] text-gray-400 uppercase font-bold tracking-widest">Revenue (BIF)</div>
+                            <div v-if="currentUser.role === 'Director'" class="text-3xl font-display font-bold text-tech-green mt-1">{{ formatCurrency(totalRevenue) }}</div>
+                            <div v-else class="text-2xl font-display font-bold text-gray-600 mt-1">*******</div>
+                        </div>
+                        <div class="glass-panel p-5 rounded-xl border-t border-blue-500 relative overflow-hidden group">
+                            <div class="absolute -right-5 -top-5 w-20 h-20 bg-blue-500/10 rounded-full group-hover:scale-150 transition duration-500"></div>
+                            <div class="text-[10px] text-gray-400 uppercase font-bold tracking-widest">My Entries</div>
+                            <div class="text-3xl font-display font-bold text-white mt-1">{{ myReports.length }}</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Left: Form & Chart -->
+                        <div class="lg:col-span-2 space-y-6">
+                            <!-- Chart Area -->
+                            <div class="glass-panel p-5 rounded-xl h-64 flex flex-col">
+                                <h3 class="text-xs font-bold text-white uppercase tracking-wider mb-2 flex items-center gap-2">
+                                    <i class="fa-solid fa-chart-area text-tech-cyan"></i> Activity Analytics
+                                </h3>
+                                <div class="flex-1 w-full relative">
+                                    <canvas id="revenueChart"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Input Form -->
+                            <div class="glass-panel p-6 rounded-xl border-l-4 border-tech-cyan">
+                                <h3 class="text-white font-bold mb-4 flex items-center gap-2 text-xs uppercase tracking-wider">
+                                    <i class="fa-solid fa-pen-to-square"></i> New Log Entry
+                                </h3>
+                                <form @submit.prevent="submitReport" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <input v-model="reportForm.client" placeholder="Client Name" class="glass-input rounded-lg p-3 text-white text-sm outline-none" required>
+                                    <input v-model="reportForm.amount" type="number" placeholder="Amount (BIF)" class="glass-input rounded-lg p-3 text-white text-sm outline-none font-mono text-tech-green">
+                                    <textarea v-model="reportForm.desc" placeholder="Work Description..." class="md:col-span-2 glass-input rounded-lg p-3 text-white text-sm h-20 outline-none resize-none" required></textarea>
+                                    <button class="md:col-span-2 bg-tech-cyan hover:bg-[#00b7cc] text-black font-bold py-3 rounded-lg uppercase tracking-wider transition shadow-[0_0_15px_rgba(0,229,255,0.3)]">
+                                        Submit
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Right: Recent List -->
+                        <div class="glass-panel rounded-xl flex flex-col h-[600px] border border-tech-border/50">
+                            <div class="p-4 border-b border-tech-border/50 flex justify-between items-center bg-black/20">
+                                <h3 class="text-xs font-bold text-white uppercase tracking-wider">Recent Activity</h3>
+                                <div class="relative">
+                                    <input v-model="searchQuery" placeholder="Search..." class="bg-black/40 border border-tech-border rounded px-2 py-1 text-[10px] text-white w-24 focus:w-32 transition-all outline-none">
+                                </div>
+                            </div>
+                            <div class="flex-1 overflow-y-auto p-3 space-y-2">
+                                <div v-for="report in filteredReports" :key="report.id" class="bg-white/5 p-3 rounded border border-transparent hover:border-tech-cyan/30 transition group">
+                                    <div class="flex justify-between">
+                                        <div class="text-sm font-bold text-white">{{ report.client }}</div>
+                                        <div class="text-xs font-mono text-tech-green">{{ formatCurrency(report.amount) }}</div>
+                                    </div>
+                                    <div class="text-[10px] text-gray-400 mt-1">{{ report.desc }}</div>
+                                    <div class="text-[9px] text-gray-500 mt-2 text-right">{{ report.user }} • {{ report.date }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DIRECTORY -->
+                <div v-if="currentView === 'directory'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div v-for="user in users" :key="user.id" class="glass-panel p-6 rounded-xl border border-tech-border hover:border-tech-cyan/50 transition duration-300 group">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-black border border-tech-border flex items-center justify-center text-white font-bold text-lg group-hover:text-tech-cyan group-hover:border-tech-cyan transition shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+                                {{ user.name.charAt(0) }}
+                            </div>
+                            <div>
+                                <h3 class="text-white font-bold">{{ user.name }}</h3>
+                                <span class="text-[10px] text-tech-green uppercase tracking-wider bg-tech-green/10 px-2 py-0.5 rounded">{{ user.role }}</span>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-white/5 space-y-2">
+                            <div class="text-xs text-gray-400 flex items-center gap-2"><i class="fa-solid fa-phone text-tech-cyan"></i> {{ user.phone }}</div>
+                            <div class="text-xs text-gray-400 flex items-center gap-2"><i class="fa-solid fa-envelope text-tech-cyan"></i> {{ user.email }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PROFILE -->
+                <div v-if="currentView === 'profile'" class="max-w-md mx-auto pt-10">
+                    <div class="glass-panel p-8 rounded-xl text-center border-t-4 border-tech-cyan relative">
+                        <div class="w-24 h-24 rounded-full bg-black border-2 border-tech-cyan mx-auto -mt-20 flex items-center justify-center text-4xl text-white font-display shadow-[0_0_30px_rgba(0,229,255,0.2)]">
+                            {{ currentUser.name.charAt(0) }}
+                        </div>
+                        
+                        <h2 class="text-2xl font-bold text-white mt-4 font-display">{{ currentUser.name }}</h2>
+                        <p class="text-tech-cyan text-xs uppercase tracking-[0.2em] mb-8">{{ currentUser.role }}</p>
+
+                        <div class="space-y-4 text-left">
+                            <div class="p-4 bg-black/30 rounded border border-tech-border/50">
+                                <label class="text-[10px] text-gray-500 uppercase font-bold">Email</label>
+                                <div class="text-white">{{ currentUser.email }}</div>
+                            </div>
+                            <div class="p-4 bg-black/30 rounded border border-tech-border/50">
+                                <label class="text-[10px] text-gray-500 uppercase font-bold">Performance</label>
+                                <div class="text-tech-green font-bold">{{ formatCurrency(myTotalRevenue) }} Generated</div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-8 flex justify-center opacity-50">
+                             <!-- Small Footer Logo -->
+                             <svg viewBox="0 0 300 150" class="w-24 h-12 grayscale">
+                                <path id="curve-foot" d="M 30,90 Q 150,10 270,90" fill="transparent"/>
+                                <text width="300"><textPath href="#curve-foot" startOffset="50%" text-anchor="middle" class="font-display font-black fill-white" style="font-size: 38px;">GOTECH</textPath></text>
+                                <path d="M125 90 L145 90 L155 80 L165 80 L180 60" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- MOBILE NAV -->
+            <nav class="md:hidden h-16 glass-panel border-t border-tech-border flex items-center justify-around fixed bottom-0 w-full z-40 pb-safe">
+                <button @click="currentView = 'dashboard'" :class="navClass('dashboard', true)"><i class="fa-solid fa-house mb-1"></i><span class="text-[10px]">Home</span></button>
+                <button @click="currentView = 'directory'" :class="navClass('directory', true)"><i class="fa-solid fa-users mb-1"></i><span class="text-[10px]">Team</span></button>
+                <button @click="currentView = 'profile'" :class="navClass('profile', true)"><i class="fa-solid fa-user-gear mb-1"></i><span class="text-[10px]">Profile</span></button>
+            </nav>
+
+        </main>
+    </div>
+</div>
+
+<script>
+    const { createApp, ref, onMounted, computed, watch, nextTick } = Vue;
+
+    createApp({
+        setup() {
+            // STATE
+            const authMode = ref('login');
+            const currentUser = ref(null);
+            const currentView = ref('dashboard');
+            const users = ref([]);
+            const reports = ref([]);
+            const notifications = ref([]);
+            const searchQuery = ref('');
+            let chartInstance = null;
+
+            // FORMS
+            const loginForm = ref({ email: '', password: '' });
+            const regForm = ref({ name: '', email: '', phone: '', role: 'Staff', password: '' });
+            const reportForm = ref({ client: '', desc: '', amount: null });
+
+            // DATA INIT
+            onMounted(() => {
+                const u = localStorage.getItem('gotech_v8_users');
+                if (u) users.value = JSON.parse(u);
+                else users.value = [{id:1, name:'Admin', email:'admin@gotech.com', phone:'77000000', role:'Director', passHash:'8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918'}]; // pw: admin
+
+                const r = localStorage.getItem('gotech_v8_reports');
+                if (r) reports.value = JSON.parse(r);
+            });
+
+            // CHART
+            const initChart = () => {
+                const ctx = document.getElementById('revenueChart');
+                if(!ctx) return;
+                if(chartInstance) chartInstance.destroy();
+                
+                chartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+                        datasets: [{
+                            label: 'Revenue',
+                            data: [120000, 190000, 150000, 250000, 220000, 300000, 350000], // Mock data
+                            borderColor: '#00E5FF',
+                            backgroundColor: 'rgba(0, 229, 255, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#000',
+                            pointBorderColor: '#76FF03'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { display: false },
+                            x: { grid: { display: false }, ticks: { color: '#64748b' } }
+                        }
+                    }
+                });
+            };
+
+            watch(currentView, (v) => { if(v === 'dashboard' && currentUser.value) setTimeout(initChart, 100); });
+
+            // COMPUTED
+            const filteredReports = computed(() => {
+                let list = currentUser.value.role === 'Director' ? reports.value : reports.value.filter(r => r.userId === currentUser.value.id);
+                if(searchQuery.value) {
+                    const q = searchQuery.value.toLowerCase();
+                    list = list.filter(r => r.client.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q));
+                }
+                return list;
+            });
+
+            const totalRevenue = computed(() => reports.value.reduce((a,b)=>a+(Number(b.amount)||0),0));
+            const myReports = computed(() => currentUser.value ? reports.value.filter(r => r.userId === currentUser.value.id) : []);
+            const myTotalRevenue = computed(() => myReports.value.reduce((a,b)=>a+(Number(b.amount)||0),0));
+
+            // ACTIONS
+            const hashPassword = async (str) => {
+                const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+                return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2,'0')).join('');
+            };
+
+            const handleLogin = async () => {
+                const h = await hashPassword(loginForm.value.password);
+                const user = users.value.find(u => u.email.toLowerCase() === loginForm.value.email.toLowerCase());
+                if (user && user.passHash === h) {
+                    currentUser.value = user;
+                    notify(`Welcome ${user.name}`, 'success');
+                    setTimeout(initChart, 500);
+                } else {
+                    notify('Invalid Credentials', 'error');
+                }
+            };
+
+            const handleRegister = async () => {
+                if(!regForm.value.name || !regForm.value.email) return notify('Fill details', 'error');
+                const newUser = {
+                    id: Date.now(),
+                    ...regForm.value,
+                    passHash: await hashPassword(regForm.value.password)
+                };
+                users.value.push(newUser);
+                localStorage.setItem('gotech_v8_users', JSON.stringify(users.value));
+                notify('Registered!', 'success');
+                authMode.value = 'login';
+            };
+
+            const submitReport = () => {
+                if(!reportForm.value.client) return;
+                reports.value.unshift({
+                    id: Date.now(),
+                    ...reportForm.value,
+                    role: currentUser.value.role,
+                    user: currentUser.value.name,
+                    userId: currentUser.value.id,
+                    date: new Date().toLocaleDateString()
+                });
+                localStorage.setItem('gotech_v8_reports', JSON.stringify(reports.value));
+                reportForm.value = { client: '', desc: '', amount: null };
+                notify('Logged Successfully', 'success');
+                initChart();
+            };
+
+            const logout = () => { currentUser.value = null; };
+            const notify = (msg, type) => {
+                const id = Date.now();
+                notifications.value.push({id, message: msg, type});
+                setTimeout(()=> notifications.value = notifications.value.filter(n=>n.id!==id), 3000);
+            };
+            const formatCurrency = (v) => new Intl.NumberFormat('fr-BI', { style: 'currency', currency: 'BIF' }).format(v);
+            
+            const navClass = (view, mobile) => {
+                const active = currentView.value === view;
+                if(mobile) return active ? "text-tech-cyan scale-110 flex flex-col items-center" : "text-gray-500 flex flex-col items-center";
+                return active 
+                    ? "w-full flex items-center gap-3 p-3 rounded-lg text-sm font-bold bg-tech-cyan/10 text-tech-cyan border-l-2 border-tech-cyan" 
+                    : "w-full flex items-center gap-3 p-3 rounded-lg text-sm font-medium text-gray-400 hover:bg-white/5";
+            };
+
+            return {
+                authMode, currentUser, currentView, users, reports, notifications,
+                loginForm, regForm, reportForm, searchQuery,
+                handleLogin, handleRegister, logout, submitReport,
+                formatCurrency, navClass, filteredReports, totalRevenue, myTotalRevenue, myReports
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
